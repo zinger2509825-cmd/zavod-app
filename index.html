@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Контент-завод</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #0e1022; --card: #181b36; --card2: #20244a; --line: #2c3160;
+    --text: #f2f3ff; --muted: #9aa0d0; --yellow: #ffc03c; --red: #e6465a; --green: #50c882; --blue: #5a8cff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  body { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .px { font-family: "Courier New", monospace; font-weight: 700; letter-spacing: .5px; image-rendering: pixelated; }
+  header { padding: 18px 16px 6px; }
+  .logo { font-size: 26px; text-shadow: 3px 3px 0 #05060f; }
+  .sub { color: var(--yellow); font-size: 13px; margin-top: 2px; }
+  main { padding: 6px 14px 20px; }
+  section { display: none; animation: in .18s ease; }
+  section.on { display: block; }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  h2 { font-size: 19px; margin: 18px 2px 10px; }
+  .card { background: var(--card); border: 2px solid var(--line); border-radius: 10px; padding: 14px; margin: 10px 0; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stat { background: var(--card); border: 2px solid var(--line); border-radius: 10px; padding: 12px; }
+  .stat b { display: block; font-size: 24px; color: var(--yellow); }
+  .stat span { color: var(--muted); font-size: 12.5px; }
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    border: 0; border-radius: 10px; padding: 13px; font-size: 15px; font-weight: 700; color: #10122a;
+    background: var(--yellow); box-shadow: 0 4px 0 #b58520; cursor: pointer; margin-top: 10px; }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 #b58520; }
+  .btn.ghost { background: var(--card2); color: var(--text); box-shadow: 0 4px 0 #0a0c1e; }
+  .btn.red { background: var(--red); color: #fff; box-shadow: 0 4px 0 #9a2232; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .promo { background: linear-gradient(135deg, #3a1f5c, #1c2350); border: 2px solid #6a4cc0; border-radius: 12px; padding: 14px; margin: 14px 0; }
+  .promo .t { font-size: 17px; font-weight: 800; }
+  .promo .p { color: #d9d2ff; font-size: 13.5px; margin-top: 4px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 800; padding: 3px 7px; border-radius: 6px; margin-bottom: 6px; }
+  .tag.free { background: var(--green); color: #082214; }
+  .tag.lock { background: #6a4cc0; color: #fff; }
+  .item h3 { margin: 0 0 4px; font-size: 16px; }
+  .item p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  pre { white-space: pre-wrap; word-break: break-word; background: #0a0c1c; border: 1px solid var(--line);
+    border-radius: 8px; padding: 10px; font-size: 12.5px; max-height: 0; overflow: hidden; margin: 0;
+    transition: max-height .25s ease, margin .25s; }
+  .open pre { max-height: 2600px; margin-top: 10px; }
+  .locked { opacity: .75; }
+  .locked .blur { filter: blur(4px); user-select: none; color: var(--muted); font-size: 13px; margin-top: 8px; }
+  ul.check { padding-left: 0; list-style: none; margin: 8px 0 0; }
+  ul.check li { padding: 4px 0 4px 26px; position: relative; }
+  ul.check li::before { content: "✔"; position: absolute; left: 4px; color: var(--green); }
+  .price { font-size: 34px; color: var(--yellow); text-shadow: 3px 3px 0 #05060f; }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr);
+    background: #0a0c1c; border-top: 2px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 5; }
+  nav button { background: none; border: 0; color: var(--muted); padding: 9px 0 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+  nav button i { display: block; font-style: normal; font-size: 21px; line-height: 1.2; }
+  nav button.on { color: var(--yellow); }
+  .toast { position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); background: var(--green); color: #082214;
+    font-weight: 800; padding: 9px 16px; border-radius: 20px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 9; }
+  .toast.on { opacity: 1; }
+  .belt { height: 10px; margin: 4px 0 0; background: repeating-linear-gradient(90deg, #464c80 0 12px, #2c3160 12px 24px);
+    animation: belt 1.2s linear infinite; border-radius: 3px; }
+  @keyframes belt { to { background-position: 24px 0; } }
+  .note { color: var(--muted); font-size: 12px; text-align: center; margin-top: 18px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo px">КОНТЕНТ-ЗАВОД</div>
+  <div class="sub px">мультики · промпты · нейросети</div>
+  <div class="belt"></div>
+</header>
+
+<main>
+  <!-- ГЛАВНАЯ -->
+  <section id="home" class="on">
+    <div class="card">
+      Делаю мультики и видео с помощью нейросетей и показываю, как именно: промпты, скиллы и закулисье каждого видео.
+    </div>
+    <h2>📊 Цифры</h2>
+    <div class="stats">
+      <div class="stat"><b>8 000</b><span>просмотров последнего видео в Instagram</span></div>
+      <div class="stat"><b>27 000</b><span>просмотров видео за месяц</span></div>
+      <div class="stat"><b>16</b><span>подписчиков в Telegram-канале</span></div>
+      <div class="stat"><b>6</b><span>бесплатных промптов и скиллов здесь</span></div>
+    </div>
+
+    <div class="promo" onclick="go('services')">
+      <span class="tag lock">🔐 ПРИВАТКА</span>
+      <div class="t">Все мои промпты и скиллы — за 10 $</div>
+      <div class="p">Те самые, по которым я делаю свои видео. Нажми, чтобы узнать, что внутри →</div>
+    </div>
+
+    <h2>🔗 Ссылки</h2>
+    <div class="row">
+      <button class="btn ghost" onclick="tg('https://t.me/molchunov_zavod')">📣 Канал</button>
+      <button class="btn ghost" onclick="tg('https://t.me/molchunov_zavod_chat')">💬 Чат</button>
+    </div>
+    <button class="btn" onclick="go('prompts')">🧠 Забрать бесплатные промпты</button>
+  </section>
+
+  <!-- ПРОМПТЫ -->
+  <section id="prompts">
+    <h2>🧠 Промпты</h2>
+    <div class="card" style="color:var(--muted);font-size:13.5px">Нажми на карточку — откроется текст. Кнопка «Скопировать» — и вставляй в любую нейросеть.</div>
+    <div id="promptList"></div>
+    <div class="card locked" onclick="go('services')">
+      <span class="tag lock">🔐 В ПРИВАТКЕ</span>
+      <div class="item"><h3>Весь пак промптов</h3><p>Хук, сценарий, раскадровка — полный набор, по которому я делаю свои видео.</p></div>
+      <div class="blur">Ты сценарист коротких вертикальных видео… Сделай мне по теме ниже…</div>
+    </div>
+    <div class="promo" onclick="go('services')">
+      <div class="t">Хочешь все промпты сразу?</div>
+      <div class="p">Приватка — 10 $. Подробнее →</div>
+    </div>
+  </section>
+
+  <!-- СКИЛЛЫ -->
+  <section id="skills">
+    <h2>🛠 Скиллы</h2>
+    <div class="card" style="color:var(--muted);font-size:13.5px">Скилл — это готовая инструкция для нейросети-агента. Промпт — голова, скилл — руки: вместе от идеи до готового видео.</div>
+    <div id="skillList"></div>
+    <div class="card locked" onclick="go('services')">
+      <span class="tag lock">🔐 В ПРИВАТКЕ</span>
+      <div class="item"><h3>Весь пак скиллов для Astra 6.3 и Antigravity</h3><p>Нейросеть сама пишет хук, сценарий и раскадровку для видео.</p></div>
+    </div>
+    <div class="promo" onclick="go('services')">
+      <div class="t">Все скиллы — в приватке</div>
+      <div class="p">Вход 10 $. Подробнее →</div>
+    </div>
+  </section>
+
+  <!-- УСЛУГИ -->
+  <section id="services">
+    <h2>🔐 Приватка</h2>
+    <div class="card">
+      <div class="price px">10 $</div>
+      <div style="color:var(--muted);font-size:13px">разовый вход</div>
+      <ul class="check">
+        <li>Промпты и скиллы для Astra 6.3 и Antigravity</li>
+        <li>Нейросеть сама пишет хук, сценарий и раскадровку для видео</li>
+        <li>Те самые инструкции, по которым я делаю свои ролики</li>
+      </ul>
+      <button class="btn red" onclick="tg('https://t.me/Golodnoa')">✉️ Написать @Golodnoa</button>
+    </div>
+    <div class="card">
+      <b>Как попасть</b>
+      <ul class="check">
+        <li>Пишешь мне в личку @Golodnoa</li>
+        <li>Оплачиваешь вход — 10 $</li>
+        <li>Получаешь доступ к приватке</li>
+      </ul>
+    </div>
+    <div class="card" style="color:var(--muted);font-size:13.5px">
+      Сначала хочешь попробовать? Бесплатные промпты и скиллы — во вкладках «Промпты» и «Скиллы».
+    </div>
+  </section>
+  <div class="note">Контент-завод | Molchunov</div>
+</main>
+
+<nav>
+  <button data-t="home" class="on"><i>🏠</i>Главная</button>
+  <button data-t="prompts"><i>🧠</i>Промпты</button>
+  <button data-t="skills"><i>🛠</i>Скиллы</button>
+  <button data-t="services"><i>🔐</i>Услуги</button>
+</nav>
+<div class="toast" id="toast">Скопировано ✔</div>
+
+<script>
+const PROMPTS = [{"title": "Сценарий мультика за минуту", "what": "Вставь в любую нейросеть, впиши тему — получишь хук, героев, сценарий по секундам и промпт для каждого кадра.", "text": "Ты сценарист коротких вертикальных мультиков (45–60 секунд), которые досматривают до конца. Сделай по теме ниже:\n\n1. ХУК. 3 варианта первой секунды: что в кадре, надпись до 4 слов, почему не пролистают. Выбери лучший.\n\n2. ГЕРОИ. 2–3 персонажа: внешность одной строкой, голос, как говорит. Они не меняются до конца.\n\n3. СЦЕНАРИЙ. Таблица: время | что происходит | надпись (1–3 слова) | голос | звук.\n— сразу в действие, без «привет»;\n— ни один кадр не дольше 3 секунд;\n— каждые 10–15 секунд поворот;\n— не говори то, что и так видно;\n— в конце вопрос, на который хочется ответить одним словом.\n\n4. РАСКАДРОВКА. Для каждого кадра: план, движение камеры и промпт для картинки на английском в одном стиле: «flat 2D cartoon, thick dark outlines, vertical 9:16» + что в кадре.\n\nПиши по-русски, коротко.\nТЕМА: [впиши тему]"}, {"title": "Слепой зритель", "what": "Загрузи 10–15 скриншотов своего видео и текст озвучки — нейросеть покажет, где его пролистают.", "text": "Ты обычный зритель коротких видео. Листаешь ленту и решаешь за 2 секунды, смотреть дальше или нет. Тебе дали кадры по порядку и текст озвучки, замысла автора не знаешь.\n1. Назови момент, где пролистал бы, и почему.\n2. Оцени из 10: хук (первые 3 секунды), середина, финал.\n3. Что непонятно без звука?\n4. Дай ровно 5 правок, от грубой к мелкой.\nНе хвали из вежливости. Если скучно, так и пиши."}, {"title": "Правки пачками по 5", "what": "Строгий монтажёр: список правок с таймкодами, от грубых к мелким, по 5 за раз.", "text": "Ты строгий монтажёр коротких вертикальных видео. Твоя задача — найти всё, что мешает досмотреть это видео до конца, и выдать правки так, чтобы их можно было сразу делать.\n\nЯ загрузил кадры по порядку, у каждого указана секунда. Звука ты не слышишь: если без звука что-то непонятно, это тоже ошибка.\n\nСделай так:\n\n1. Пройди по всем кадрам и составь ПОЛНЫЙ список проблем. Каждая строка: таймкод → что не так → как исправить (конкретно: что убрать, что добавить, какой текст поставить).\n\n2. Отсортируй список от самой грубой проблемы к самой мелкой:\n   — сначала то, из-за чего зритель пролистает (скучный первый кадр, непонятная история, долгий кадр без движения);\n   — потом то, что путает (непонятно, кто говорит, чья рука, что значит надпись);\n   — потом то, что выглядит дёшево (обрезанный текст, артефакты, слишком тёмный кадр);\n   — в конце мелочи.\n\n3. Отдай мне ТОЛЬКО первые 5 правок из списка. Остальные держи у себя.\n\n4. Когда я пришлю новые кадры после правок:\n   — проверь, исправлены ли эти 5;\n   — заново пройди по ВСЕМ кадрам (правки часто ломают соседние места);\n   — дай следующие 5.\n\n5. Правило остановки: если два круга подряд ты не нашёл ничего грубого — так и напиши: «Два чистых круга. Видео готово». Не придумывай правки ради правок.\n\nНе хвали из вежливости. Пиши коротко, по-русски, с таймкодами."}, {"title": "Сценарист видео (Astra 6.3 / ChatGPT)", "what": "Хук из трёх вариантов, сценарий-таблица, раскадровка и подпись к видео.", "text": "Ты сценарист коротких вертикальных видео (45–60 секунд), которые досматривают до конца. Сделай мне по теме ниже три вещи: хук, сценарий и раскадровку.\n\n1. ХУК. Дай 3 разных варианта первой секунды. Для каждого:\n   — что в первом кадре (это же обложка видео в ленте);\n   — надпись на экране, до 4 слов;\n   — почему зритель не пролистает.\n   Выбери лучший и объясни одной строкой.\n\n2. СЦЕНАРИЙ. Таблица: время | что происходит | надпись на экране (1–3 слова, ключевое слово отметь КАПСОМ) | голос | звук.\n   Правила:\n   — первые 3 секунды — сразу в действие, без «привет» и без предыстории;\n   — каждая фраза — новый кадр, ни один кадр не дольше 3 секунд;\n   — каждые 10–15 секунд новый поворот или новая деталь;\n   — не говори словами то, что и так видно на картинке;\n   — каждая надпись понятна без звука;\n   — в конце вопрос к зрителю, на который хочется ответить в комментариях одним словом.\n\n3. РАСКАДРОВКА. Для каждого кадра:\n   — номер и время;\n   — план (крупно лицо / предмет / общий / вид с камеры);\n   — движение камеры (наезд, резкий переход, тряска);\n   — готовый промпт для генератора картинок на английском, в одном стиле для всех кадров: «flat 2D cartoon, thick dark outlines, night, cinematic lighting, vertical 9:16» + что в кадре.\n\nВ конце: подпись к видео (первая строка-интрига, вопрос, 3–5 хэштегов).\n\nПиши по-русски, коротко, без воды.\n\nТЕМА: [впиши свою тему]"}];
+const SKILLS = [{"title": "Выбор зрителя", "what": "Сценарий видео-истории на 45–60 секунд: напряжение, счётчик-ставка, в конце выбор «А или Б» в комментариях.", "text": "# Скилл «Выбор зрителя» — сценарий видео с голосованием А/Б\n\nКак подключить:\n- ChatGPT: создай Проект → «Инструкции» → вставь этот текст целиком. Дальше просто пиши: «сделай сценарий по скиллу».\n- Antigravity: положи этот файл в папку проекта как SKILL.md и напиши агенту: «работай по SKILL.md».\n- Любая другая нейросеть: вставь текст в начало чата.\n\n## Почему такие видео досматривают и комментируют\n1. **Первый кадр — обложка.** Испуганное лицо крупно, угроза рядом и огромная надпись-вопрос («КОМУ ОТКРЫТЬ?!»). Это и превью в ленте, и хук за полсекунды.\n2. **Ставка видна без звука.** Постоянный счётчик в углу («У ОКОШКА: 1») и часы. Счётчик меняется (1 → 2) — зритель пугается раньше, чем услышит слово.\n3. **Слова на экране по 1–3.** Белые, ключевое слово жёлтым или красным. Глаз всё время читает.\n4. **Кадр меняется каждые 1–2 секунды** в начале и каждые 2–3 дальше.\n5. **Честный выбор 50 на 50.** У каждой стороны по две улики «за» и «против». Если ответ очевиден — спорить в комментариях никто не будет.\n6. **Обрыв + выбор.** Последние 4–5 секунд: стоп-кадр, плашки «А — …» и «Б — …», внизу «Пиши А или Б в комментариях». Комментарий в одну букву пишут все, и это двигает видео в ленте.\n\n## Шаг 1. Спроси у меня (один раз, коротко)\n- Место истории — предложи 3–4 своих варианта (ночная аптека, последний вагон метро, лифт между этажами, дача без света). Место должно давать 5+ разных кадров.\n- Длину: 45 или 60 секунд.\n- Кто герой (возраст, кем работает).\n\n## Шаг 2. Напиши сценарий таблицей\nКолонки: время | что в кадре | слова на экране (1–3 слова, ключевое выделить) | голос | счётчик/звук.\n\nКаркас на 60 секунд:\n| время | бит | что происходит |\n|---|---|---|\n| 0–0,5 | Обложка | лицо героя, обе стороны выбора, надпись-вопрос |\n| 0,5–6 | Хук | «Ночь / я один / стучат / … ДВОЕ» — счётчик меняется на последнем слове, красная вспышка |\n| 6–7 | Откат | плашка «10 МИНУТ НАЗАД» |\n| 7–18 | Первый пришёл | первая сторона просит помощи, своя причина |\n| 18–28 | Второй пришёл | вторая сторона: «Не открывай ему/ей!», своя причина |\n| 28–31 | Пауза | герой между ними: «КОМУ ВЕРИТЬ?» |\n| 31–48 | Улики | по две странные детали у каждой стороны, каждая — отдельный крупный план |\n| 48–53 | Давление | оба одновременно: «ОТКРОЙ!» |\n| 53–60 | Выбор | стоп-кадр, «А — …», «Б — …», «Пиши А или Б» |\n\nПравила текста:\n- Каждая фраза — новый кадр. Ни один кадр дольше 3 секунд.\n- Если говорит не герой — над словами маленькая плашка, кто говорит.\n- Не объясняй словами то, что и так видно на картинке.\n- Каждая надпись понятна без звука.\n\n## Шаг 3. Проверь себя перед выдачей\n- Первый кадр работает как обложка?\n- Счётчик меняется хотя бы 2 раза?\n- У каждой стороны ровно по 2 улики? Выбор честный 50 на 50?\n- Нет ли надписи, которую можно понять двумя способами?\n\n## Шаг 4. Подпись к видео\nСтрока-интрига → «А — … / Б — …» → «Решай судьбу [имя героя] в комментариях!» → 3–5 хэштегов.\n\nПиши по-русски, коротко, без воды."}, {"title": "Мультик кодом (Antigravity)", "what": "Агент собирает вертикальный 2D-мультик по готовому сценарию: герои, фон, надписи, звук, проверка кадров.", "text": "# Скилл «Мультик кодом» — для Antigravity\n\nКак подключить: положи этот файл в папку проекта как SKILL.md и напиши агенту: «работай по SKILL.md, вот сценарий: …».\nНужно на компьютере: Python 3.10+, ffmpeg. Библиотеки поставь сам: `pip install numpy opencv-python pillow scipy`.\n\n## Шаг 1. Разбери сценарий\nСоставь таблицу кадров: номер | начало и конец в кадрах (30 к/с) | фон | персонаж и эмоция | надпись | эффект (вспышка, тряска, переход) | звук.\nПокажи мне таблицу и подожди «да».\n\n## Шаг 2. Персонажи\n- Рисуй персонажей векторно (SVG-строки или фигуры PIL): толстый тёмный контур, заливка в 2 тона (свет и тень), большие глаза с бликом.\n- Персонажи должны отличаться силуэтом с первого взгляда: причёска, форма головы, одежда.\n- Для каждого сделай 3–4 эмоции: спокойно, страх (глаза шире, брови домиком), крик (рот открыт), моргание.\n- Сохрани каждую эмоцию в PNG с прозрачностью и покажи мне лист всех персонажей рядом. Жди «да».\n\n## Шаг 3. Фоны\n- Ночь: холодный синий + один тёплый или неоновый источник света со свечением (размытая копия поверх).\n- На крупных планах фон размыт, персонаж резкий.\n- Минимум 5 разных фонов или планов на 60 секунд.\n\n## Шаг 4. Анимация (функция frame(f) возвращает кадр)\n- Камера никогда не стоит: медленный наезд 0,2–0,4 % за кадр на каждом плане.\n- Персонаж дышит (масштаб ±0,6 %) и моргает раз в 2–3 секунды.\n- Дождь: косые полупрозрачные штрихи, каждый кадр сдвигаются вниз.\n- Стекло с каплями поверх кадра: круги разного размера, внутри капли изображение чуть сдвинуто (преломление), блик сверху, тень снизу. Капли медленно сползают.\n- Резкий переход между сценами: 6 кадров размытия движения со сдвигом.\n- На повороте: красная вспышка (подмешать красный 45 %, гасить за 10 кадров) и тряска (сдвиг ±20 px с затуханием за 8 кадров).\n\n## Шаг 5. Надписи и счётчик\n- Надписи по 1–3 слова, жирный шрифт, белые с чёрной обводкой, ключевое слово жёлтым или красным. Появляются с «прыжком»: масштаб 1,2 → 1,0 за 4 кадра.\n- Счётчик-ставка в правом верхнем углу (например «У ОКОШКА: 1»): зелёный, когда спокойно, красный, когда опасно. Часы в левом верхнем углу.\n- Безопасная зона: ничего важного выше y=230 и ниже y=1440, правые 230 px свободны.\n\n## Шаг 6. Звук\nСинтезируй на numpy/scipy, 48 кГц: шум дождя фоном, низкий удар на каждом повороте, свист на переходах. Сведи в WAV ровно по длине видео.\n\n## Шаг 7. Рендер\nСохрани кадры в PNG и собери: `ffmpeg -framerate 30 -i f_%04d.png -i sound.wav -c:v libx264 -crf 17 -pix_fmt yuv420p -c:a aac -shortest video.mp4`.\nСначала отрендери 10 ключевых кадров (по одному на сцену) и покажи их мне. Полный рендер — только после «да».\n\n## Шаг 8. Проверка\n- Сделай листы кадров: `ffmpeg -i video.mp4 -vf \"fps=1,scale=216:-1,tile=5x3\" sheet_%d.png`.\n- Открой КАЖДЫЙ лист и опиши, что видно на каждой секунде.\n- Ищи: обрезанный текст, кадр дольше 3 секунд без движения, непонятно кто говорит, капля на лице персонажа, тёмные кадры.\n- Исправляй по 5 ошибок за круг. Остановись, когда два круга подряд чистые."}];
+const W = window.Telegram && Telegram.WebApp;
+if (W) { W.ready(); W.expand(); try { W.setHeaderColor('#0e1022'); W.setBackgroundColor('#0e1022'); } catch (e) {} }
+
+function haptic() { try { W && W.HapticFeedback.impactOccurred('light'); } catch (e) {} }
+function tg(url) { haptic(); if (W && W.openTelegramLink) W.openTelegramLink(url); else window.open(url, '_blank'); }
+function go(id) {
+  haptic();
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === id));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === id));
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => go(b.dataset.t));
+
+function toast() { const t = document.getElementById('toast'); t.classList.add('on'); setTimeout(() => t.classList.remove('on'), 1300); }
+async function copy(text) {
+  haptic();
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) { const a = document.createElement('textarea'); a.value = text; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); }
+  toast();
+}
+function esc(s) { return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+function render(list, el, label) {
+  const box = document.getElementById(el);
+  list.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'card item';
+    d.innerHTML = `<span class="tag free">БЕСПЛАТНО</span><h3>${esc(p.title)}</h3><p>${esc(p.what)}</p>` +
+      `<pre>${esc(p.text)}</pre>` +
+      `<div class="row"><button class="btn ghost" data-a="open">👁 Открыть</button><button class="btn" data-a="copy">📋 Скопировать</button></div>`;
+    d.querySelector('[data-a=open]').onclick = (e) => { e.stopPropagation(); haptic(); d.classList.toggle('open');
+      e.target.textContent = d.classList.contains('open') ? '🙈 Свернуть' : '👁 Открыть'; };
+    d.querySelector('[data-a=copy]').onclick = (e) => { e.stopPropagation(); copy(p.text); };
+    box.appendChild(d);
+  });
+}
+render(PROMPTS, 'promptList');
+render(SKILLS, 'skillList');
+</script>
+</body>
+</html>
